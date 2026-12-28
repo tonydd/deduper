@@ -1,26 +1,14 @@
-"""Cross-directory content check: which files from A exist in B (or more folders)."""
+"""Cross-directory content check: which files from A exist in B (or more folders).
+
+Le hachage utilise un pool de processus (cores / 2 workers).
+"""
 
 import os
 from collections import defaultdict
 
 from .hasher import PARTIAL_SIZE, hash_file
+from .parallel_hash import hash_files_parallel
 from .scanner import walk_files
-
-
-class _Hasher:
-    """Caches hashes to avoid recomputation."""
-
-    def __init__(self):
-        self.cache = {}
-
-    def get(self, path: str, partial: bool):
-        key = (path, partial)
-        if key not in self.cache:
-            try:
-                self.cache[key] = hash_file(path, partial=partial)
-            except OSError:
-                self.cache[key] = None
-        return self.cache[key]
 
 
 def _under(path: str, root: str) -> bool:
@@ -70,41 +58,92 @@ def crosscheck(
     if exts:
         a_files = [(p, sz) for p, sz in a_files if p.lower().endswith(exts)]
 
-    # Phase 3: compare
-    hasher = _Hasher()
-    present, absent, errors = [], [], []
-    ERR = object()
+    a_paths = [p for p, _ in a_files]
+    a_sizes = {p: sz for p, sz in a_files}
     total = len(a_files)
 
-    def find_match(a, size, cands):
-        pa = hasher.get(a, True)
-        if pa is None:
-            return ERR
-        fa = None
-        for b in cands:
-            if hasher.get(b, True) != pa:
-                continue
-            if size <= PARTIAL_SIZE:
-                return b
-            if fa is None:
-                fa = hasher.get(a, False)
-                if fa is None:
-                    return ERR
-            if hasher.get(b, False) == fa:
-                return b
-        return None
+    # Phase 3: hash all files en parallèle
+    # Collect all unique paths to hash (source + targets that share size with source)
+    source_sizes = set(a_sizes.values())
+    target_paths_to_hash = set()
+    for size in source_sizes:
+        for tp in b_by_size.get(size, []):
+            target_paths_to_hash.add(tp)
 
-    for i, (a, size) in enumerate(a_files, 1):
-        cands = b_by_size.get(size)
-        res = find_match(a, size, cands) if cands else None
-        if res is ERR:
-            errors.append(a)
-        elif res is None:
-            absent.append(a)
+    all_to_hash = list(set(a_paths) | target_paths_to_hash)
+
+    if progress_callback:
+        progress_callback(0, total, 0, 0)
+
+    # Hash all files (partial) en parallèle
+    partial_hashes = hash_files_parallel(
+        all_to_hash, partial=True,
+        progress_callback=lambda d, t: progress_callback and progress_callback(
+            min(d, total), total, 0, 0
+        ) if progress_callback else None,
+    )
+
+    # Build lookup: partial_hash -> list of target paths
+    b_by_partial = defaultdict(list)
+    for tp in target_paths_to_hash:
+        h = partial_hashes.get(tp)
+        if h:
+            b_by_partial[h].append(tp)
+
+    # Phase 4: match source files
+    present, absent, errors = [], [], []
+
+    # First pass: match on partial hash
+    # For files <= PARTIAL_SIZE, partial hash = full hash, so match is definitive
+    # For larger files, we need to verify with full hash
+    needs_full_check = []  # (source_path, [candidate_target_paths])
+
+    for a_path in a_paths:
+        size = a_sizes[a_path]
+        ah = partial_hashes.get(a_path)
+        if ah is None:
+            errors.append(a_path)
+            continue
+
+        candidates = b_by_partial.get(ah, [])
+        # Filter candidates by size (partial hash collision check)
+        candidates = [c for c in candidates if os.path.getsize(c) == size]
+
+        if not candidates:
+            absent.append(a_path)
+        elif size <= PARTIAL_SIZE:
+            # Partial hash covers the whole file — definitive match
+            present.append((a_path, candidates[0]))
         else:
-            present.append((a, res))
-        if progress_callback and (i % 500 == 0 or i == total):
-            progress_callback(i, total, len(present), len(absent))
+            needs_full_check.append((a_path, candidates))
+
+    # Second pass: full hash verification for large files
+    if needs_full_check:
+        # Collect all paths needing full hash
+        full_hash_paths = set()
+        for a_path, candidates in needs_full_check:
+            full_hash_paths.add(a_path)
+            full_hash_paths.update(candidates)
+
+        full_hashes = hash_files_parallel(list(full_hash_paths), partial=False)
+
+        for a_path, candidates in needs_full_check:
+            fa = full_hashes.get(a_path)
+            if fa is None:
+                errors.append(a_path)
+                continue
+            matched = None
+            for c in candidates:
+                if full_hashes.get(c) == fa:
+                    matched = c
+                    break
+            if matched:
+                present.append((a_path, matched))
+            else:
+                absent.append(a_path)
+
+    if progress_callback:
+        progress_callback(total, total, len(present), len(absent))
 
     return {
         "present": sorted(present),
