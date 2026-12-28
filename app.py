@@ -5,6 +5,7 @@ Usage :
     python app.py
 """
 
+import multiprocessing
 import os
 import sys
 
@@ -21,6 +22,10 @@ def load_stylesheet(app: QApplication):
 
 
 def main():
+    # Indispensable sous Windows avec PyInstaller : évite que les processus
+    # enfants (multiprocessing) relancent l'application et ouvrent une 2e fenêtre.
+    multiprocessing.freeze_support()
+
     app = QApplication(sys.argv)
     app.setApplicationName("Deduper")
     app.setOrganizationName("Deduper")
