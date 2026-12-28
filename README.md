@@ -58,14 +58,31 @@ python app.py
 python -m pytest tests/ -v
 ```
 
-## Packaging (optional)
+## Building release binaries
 
-Build a standalone binary with PyInstaller:
+### Automatic (GitHub Actions)
+
+Push a version tag to trigger automated builds for both Linux and Windows:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Binaries are attached to the GitHub release. You can also trigger a build
+manually from the Actions tab without tagging.
+
+### Manual (local)
 
 ```bash
 pip install pyinstaller
-pyinstaller --onefile --windowed --name Deduper app.py
+pyinstaller deduper.spec --clean --noconfirm
 ```
+
+The binary is produced in `dist/Deduper` (Linux) or `dist/Deduper.exe` (Windows).
+
+> **Note:** PyInstaller cannot cross-compile. Build on each OS natively,
+> or use the GitHub Actions workflow above.
 
 ## Safety
 
