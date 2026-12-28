@@ -11,7 +11,7 @@ from .parallel_hash import hash_files_parallel_grouped
 from .scanner import scan
 
 
-def find_duplicates(root: str, min_size: int = 1, progress_callback=None) -> list:
+def find_duplicates(root: str, min_size: int = 1, max_workers: int = None, progress_callback=None) -> list:
     """Find all duplicate files under root.
 
     Three-phase approach to minimize disk reads:
@@ -22,6 +22,7 @@ def find_duplicates(root: str, min_size: int = 1, progress_callback=None) -> lis
     Args:
         root: Root directory to scan.
         min_size: Minimum file size in bytes.
+        max_workers: Number of parallel hashing processes. Default: cores / 2.
         progress_callback: Optional callable(phase, current, total).
 
     Returns:
@@ -40,7 +41,7 @@ def find_duplicates(root: str, min_size: int = 1, progress_callback=None) -> lis
     done = 0
     for size, paths in candidates.items():
         # Phase 2: partial hash en parallèle
-        partial_groups = hash_files_parallel_grouped(paths, partial=True)
+        partial_groups = hash_files_parallel_grouped(paths, partial=True, max_workers=max_workers)
 
         for _, same_partial in partial_groups.items():
             if size <= PARTIAL_SIZE:
@@ -52,7 +53,7 @@ def find_duplicates(root: str, min_size: int = 1, progress_callback=None) -> lis
                     continue
             else:
                 # Phase 3: hash complet en parallèle
-                full_groups = hash_files_parallel_grouped(same_partial, partial=False)
+                full_groups = hash_files_parallel_grouped(same_partial, partial=False, max_workers=max_workers)
 
             for h, ps in full_groups.items():
                 results.append({"size": size, "sha1": h, "files": sorted(ps)})

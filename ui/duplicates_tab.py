@@ -90,7 +90,7 @@ class DuplicatesTab(QWidget):
         self.root_picker = FolderPicker("Dossier à scanner")
         layout.addWidget(self.root_picker)
 
-        # Filtre de taille minimale
+        # Filtre de taille minimale + nombre de workers
         size_row = QHBoxLayout()
         size_row.addWidget(QLabel("Taille min. (octets) :"))
         from PySide6.QtWidgets import QSpinBox
@@ -98,6 +98,13 @@ class DuplicatesTab(QWidget):
         self.min_size_spin.setRange(0, 2_147_483_647)  # max int32 (limite QSpinBox)
         self.min_size_spin.setValue(1)
         size_row.addWidget(self.min_size_spin)
+        size_row.addSpacing(20)
+        size_row.addWidget(QLabel("Workers :"))
+        self.workers_spin = QSpinBox()
+        self.workers_spin.setRange(1, 64)
+        self.workers_spin.setValue(2)
+        self.workers_spin.setToolTip("Nombre de processus de hachage en parallèle")
+        size_row.addWidget(self.workers_spin)
         size_row.addStretch()
         layout.addLayout(size_row)
 
@@ -171,7 +178,10 @@ class DuplicatesTab(QWidget):
         self.model.set_groups([])
         self.preview_panel.clear()
 
-        self._scan_worker = DuplicateScanWorker(root, min_size=self.min_size_spin.value())
+        self._scan_worker = DuplicateScanWorker(
+            root, min_size=self.min_size_spin.value(),
+            max_workers=self.workers_spin.value(),
+        )
         self._scan_worker.progress.connect(self._on_scan_progress)
         self._scan_worker.finished.connect(self._on_scan_finished)
         self._scan_worker.error.connect(self._on_scan_error)

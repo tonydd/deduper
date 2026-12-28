@@ -14,10 +14,11 @@ class DuplicateScanWorker(QThread):
     finished = Signal(list)  # list of duplicate groups
     error = Signal(str)
 
-    def __init__(self, root: str, min_size: int = 1):
+    def __init__(self, root: str, min_size: int = 1, max_workers: int = None):
         super().__init__()
         self.root = root
         self.min_size = min_size
+        self.max_workers = max_workers
 
     def run(self):
         try:
@@ -25,7 +26,9 @@ class DuplicateScanWorker(QThread):
                 self.progress.emit(phase, current, total)
 
             groups = duplicates_mod.find_duplicates(
-                self.root, min_size=self.min_size, progress_callback=cb
+                self.root, min_size=self.min_size,
+                max_workers=self.max_workers,
+                progress_callback=cb,
             )
             self.finished.emit(groups)
         except Exception as e:
@@ -39,11 +42,12 @@ class CrossCheckWorker(QThread):
     finished = Signal(dict)  # result dict
     error = Signal(str)
 
-    def __init__(self, source: str, targets: list, exts: tuple = None):
+    def __init__(self, source: str, targets: list, exts: tuple = None, max_workers: int = None):
         super().__init__()
         self.source = source
         self.targets = targets
         self.exts = exts
+        self.max_workers = max_workers
 
     def run(self):
         try:
@@ -51,7 +55,9 @@ class CrossCheckWorker(QThread):
                 self.progress.emit(current, total, present, absent)
 
             result = crosscheck_mod.crosscheck(
-                self.source, self.targets, exts=self.exts, progress_callback=cb
+                self.source, self.targets, exts=self.exts,
+                max_workers=self.max_workers,
+                progress_callback=cb,
             )
             self.finished.emit(result)
         except Exception as e:

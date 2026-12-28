@@ -38,6 +38,18 @@ class CrossCheckTab(QWidget):
         self.dest_picker = FolderPicker("Destination")
         layout.addWidget(self.dest_picker)
 
+        # Nombre de workers
+        workers_row = QHBoxLayout()
+        workers_row.addWidget(QLabel("Workers :"))
+        from PySide6.QtWidgets import QSpinBox
+        self.workers_spin = QSpinBox()
+        self.workers_spin.setRange(1, 64)
+        self.workers_spin.setValue(2)
+        self.workers_spin.setToolTip("Nombre de processus de hachage en parallèle")
+        workers_row.addWidget(self.workers_spin)
+        workers_row.addStretch()
+        layout.addLayout(workers_row)
+
         # Bouton Vérifier + progression
         btn_row = QHBoxLayout()
         self.check_btn = QPushButton("Vérifier B dans A")
@@ -111,7 +123,9 @@ class CrossCheckTab(QWidget):
         self.status_label.setText(f"Vérification de {source} contre {len(targets)} cible(s)…")
         self.model.set_results([])
 
-        self._check_worker = CrossCheckWorker(source, targets)
+        self._check_worker = CrossCheckWorker(
+            source, targets, max_workers=self.workers_spin.value(),
+        )
         self._check_worker.progress.connect(self._on_check_progress)
         self._check_worker.finished.connect(self._on_check_finished)
         self._check_worker.error.connect(self._on_check_error)

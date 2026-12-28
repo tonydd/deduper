@@ -19,6 +19,7 @@ def crosscheck(
     source: str,
     targets: list,
     exts: tuple = None,
+    max_workers: int = None,
     progress_callback=None,
 ) -> dict:
     """Check which files from source exist (by content) in any target.
@@ -27,6 +28,7 @@ def crosscheck(
         source: Directory A to check.
         targets: List of directories B (one or more).
         exts: Optional tuple of extensions to filter source files (e.g. (".mp3",)).
+        max_workers: Number of parallel hashing processes. Default: cores / 2.
         progress_callback: Optional callable(current, total, present, absent).
 
     Returns:
@@ -77,7 +79,7 @@ def crosscheck(
 
     # Hash all files (partial) en parallèle
     partial_hashes = hash_files_parallel(
-        all_to_hash, partial=True,
+        all_to_hash, partial=True, max_workers=max_workers,
         progress_callback=lambda d, t: progress_callback and progress_callback(
             min(d, total), total, 0, 0
         ) if progress_callback else None,
@@ -125,7 +127,7 @@ def crosscheck(
             full_hash_paths.add(a_path)
             full_hash_paths.update(candidates)
 
-        full_hashes = hash_files_parallel(list(full_hash_paths), partial=False)
+        full_hashes = hash_files_parallel(list(full_hash_paths), partial=False, max_workers=max_workers)
 
         for a_path, candidates in needs_full_check:
             fa = full_hashes.get(a_path)
