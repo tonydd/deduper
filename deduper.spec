@@ -10,7 +10,7 @@ a = Analysis(
     hiddenimports=[
         'PySide6.QtCore', 'PySide6.QtGui', 'PySide6.QtWidgets',
         'core.hasher', 'core.scanner', 'core.duplicates',
-        'core.crosscheck', 'core.mover',
+        'core.crosscheck', 'core.mover', 'core.image_utils',
         'ui.main_window', 'ui.duplicates_tab', 'ui.crosscheck_tab', 'ui.widgets',
         'workers.scan_worker',
     ],

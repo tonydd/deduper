@@ -3,16 +3,83 @@
 import os
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QHBoxLayout, QLabel, QMessageBox,
-    QProgressBar, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
-    QWidget,
+    QAbstractItemView, QCheckBox, QFrame, QHBoxLayout, QLabel, QMessageBox,
+    QProgressBar, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem,
+    QVBoxLayout, QWidget,
 )
 
 from core.hasher import human_size
+from core.image_utils import is_image, load_pixmap
 from core.mover import QUARANTINE_DIR
 from workers.scan_worker import DuplicateScanWorker, MoveWorker
 from .widgets import FolderPicker, ProgressLabel
+
+
+class ImagePreviewPanel(QFrame):
+    """Panneau affichant les miniatures des images d'un groupe de doublons."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFrameShape(QFrame.StyledPanel)
+        self.setMinimumWidth(220)
+        self.setMaximumWidth(220)
+
+        layout = QVBoxLayout(self)
+        self.title_label = QLabel("Preview")
+        self.title_label.setAlignment(Qt.AlignCenter)
+        self.title_label.setStyleSheet("font-weight: bold;")
+        layout.addWidget(self.title_label)
+
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.content = QWidget()
+        self.content_layout = QVBoxLayout(self.content)
+        self.content_layout.setAlignment(Qt.AlignTop)
+        self.scroll.setWidget(self.content)
+        layout.addWidget(self.scroll)
+
+        self.clear()
+
+    def clear(self):
+        """Vide le panneau de preview."""
+        while self.content_layout.count():
+            item = self.content_layout.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        self.title_label.setText("Preview")
+
+    def show_group(self, group: dict):
+        """Affiche les miniatures des images du groupe."""
+        self.clear()
+        files = group["files"]
+        images = [f for f in files if is_image(f)]
+
+        if not images:
+            self.title_label.setText(f"Groupe ({len(files)} fichiers)")
+            no_img = QLabel("Aucun fichier image\ndans ce groupe")
+            no_img.setAlignment(Qt.AlignCenter)
+            no_img.setStyleSheet("color: #888;")
+            self.content_layout.addWidget(no_img)
+            return
+
+        self.title_label.setText(f"{len(images)} image(s) / {len(files)} fichiers")
+        for path in images:
+            pixmap = load_pixmap(path, max_width=180, max_height=120)
+            if pixmap is None:
+                continue
+            container = QVBoxLayout()
+            img_label = QLabel()
+            img_label.setPixmap(pixmap)
+            img_label.setAlignment(Qt.AlignCenter)
+            name_label = QLabel(os.path.basename(path))
+            name_label.setAlignment(Qt.AlignCenter)
+            name_label.setStyleSheet("font-size: 10px; color: #aaa;")
+            name_label.setWordWrap(True)
+            container.addWidget(img_label)
+            container.addWidget(name_label)
+            self.content_layout.addLayout(container)
 
 
 class DuplicatesTab(QWidget):
@@ -48,12 +115,22 @@ class DuplicatesTab(QWidget):
         self.status_label = ProgressLabel()
         layout.addWidget(self.status_label)
 
+        # Zone principale : tableau + preview côte à côte
+        main_row = QHBoxLayout()
+
         # Tableau des résultats
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["", "Taille", "Copies", "Chemin exemple"])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.horizontalHeader().setStretchLastSection(True)
-        layout.addWidget(self.table, 1)
+        self.table.itemSelectionChanged.connect(self._on_selection_changed)
+        main_row.addWidget(self.table, 3)
+
+        # Panneau de preview
+        self.preview_panel = ImagePreviewPanel()
+        main_row.addWidget(self.preview_panel, 1)
+
+        layout.addLayout(main_row, 1)
 
         # Boutons d'action
         action_row = QHBoxLayout()
@@ -84,6 +161,7 @@ class DuplicatesTab(QWidget):
         self.status_label.setText(f"Scan de {root}…")
         self.table.setRowCount(0)
         self._groups = []
+        self.preview_panel.clear()
 
         self._scan_worker = DuplicateScanWorker(root, min_size=self.min_size_spin.value())
         self._scan_worker.progress.connect(self._on_scan_progress)
@@ -137,6 +215,16 @@ class DuplicatesTab(QWidget):
             path_item = QTableWidgetItem(g["files"][0])
             path_item.setToolTip("\n".join(g["files"]))
             self.table.setItem(row, 3, path_item)
+
+    def _on_selection_changed(self):
+        """Met à jour la preview quand la sélection change."""
+        rows = self.table.selectionModel().selectedRows()
+        if not rows:
+            self.preview_panel.clear()
+            return
+        row = rows[0].row()
+        if 0 <= row < len(self._groups):
+            self.preview_panel.show_group(self._groups[row])
 
     def _toggle_all(self, state):
         for row in range(self.table.rowCount()):
