@@ -29,7 +29,7 @@ class DuplicatesTab(QWidget):
         size_row.addWidget(QLabel("Min size (bytes):"))
         from PySide6.QtWidgets import QSpinBox
         self.min_size_spin = QSpinBox()
-        self.min_size_spin.setRange(0, 10_000_000_000)
+        self.min_size_spin.setRange(0, 2_147_483_647)  # int32 max (Qt QSpinBox limit)
         self.min_size_spin.setValue(1)
         size_row.addWidget(self.min_size_spin)
         size_row.addStretch()
