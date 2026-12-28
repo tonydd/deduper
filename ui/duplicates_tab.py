@@ -121,7 +121,6 @@ class DuplicatesTab(QWidget):
         self.model = DuplicatesTableModel(self)
         self.table = QTableView()
         self.table.setModel(self.model)
-        self.table.setHorizontalHeaderLabels(DuplicatesTableModel.HEADERS)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)

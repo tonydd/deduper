@@ -55,7 +55,6 @@ class CrossCheckTab(QWidget):
         self.model = CrossCheckTableModel(self)
         self.table = QTableView()
         self.table.setModel(self.model)
-        self.table.setHorizontalHeaderLabels(CrossCheckTableModel.HEADERS)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
