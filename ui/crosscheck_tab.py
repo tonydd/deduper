@@ -4,12 +4,12 @@ import os
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QHBoxLayout, QLabel, QMessageBox,
-    QProgressBar, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
-    QWidget,
+    QAbstractItemView, QCheckBox, QHBoxLayout, QHeaderView, QLabel,
+    QMessageBox, QProgressBar, QPushButton, QTableView, QVBoxLayout, QWidget,
 )
 
 from workers.scan_worker import CrossCheckWorker, MoveWorker
+from .table_models import CrossCheckTableModel
 from .widgets import FolderPicker, ProgressLabel
 
 
@@ -51,16 +51,20 @@ class CrossCheckTab(QWidget):
         self.status_label = ProgressLabel()
         layout.addWidget(self.status_label)
 
-        # Tableau des résultats : fichiers de A trouvés dans B
-        self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["", "Fichier source (A)", "Trouvé dans (B)"])
+        # Tableau des résultats (QTableView + modèle lazy)
+        self.model = CrossCheckTableModel(self)
+        self.table = QTableView()
+        self.table.setModel(self.model)
+        self.table.setHorizontalHeaderLabels(CrossCheckTableModel.HEADERS)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         layout.addWidget(self.table, 1)
 
         # Boutons d'action
         action_row = QHBoxLayout()
         self.select_all_cb = QCheckBox("Tout sélectionner")
+        self.select_all_cb.setChecked(True)
         self.select_all_cb.stateChanged.connect(self._toggle_all)
         action_row.addWidget(self.select_all_cb)
         action_row.addStretch()
@@ -70,7 +74,6 @@ class CrossCheckTab(QWidget):
         action_row.addWidget(self.move_btn)
         layout.addLayout(action_row)
 
-        self._results = {"present": [], "absent": [], "errors": []}
         self._check_worker = None
         self._move_worker = None
 
@@ -107,7 +110,7 @@ class CrossCheckTab(QWidget):
         self.progress_bar.setVisible(True)
         self.progress_bar.setValue(0)
         self.status_label.setText(f"Vérification de {source} contre {len(targets)} cible(s)…")
-        self.table.setRowCount(0)
+        self.model.set_results([])
 
         self._check_worker = CrossCheckWorker(source, targets)
         self._check_worker.progress.connect(self._on_check_progress)
@@ -124,16 +127,16 @@ class CrossCheckTab(QWidget):
         )
 
     def _on_check_finished(self, result):
-        self._results = result
         self.check_btn.setEnabled(True)
         self.progress_bar.setVisible(False)
-        self._populate_table(result["present"])
+        self.model.set_results(result["present"])
         self.status_label.setText(
             f"Terminé. {len(result['present'])} présent(s) dans la(les) cible(s), "
             f"{len(result['absent'])} absent(s), {len(result['errors'])} erreur(s)."
         )
         if result["present"]:
             self.move_btn.setEnabled(True)
+            self.select_all_cb.setChecked(True)
 
     def _on_check_error(self, msg):
         self.check_btn.setEnabled(True)
@@ -141,33 +144,11 @@ class CrossCheckTab(QWidget):
         self.status_label.setText("Erreur.")
         QMessageBox.critical(self, "Erreur de vérification", msg)
 
-    def _populate_table(self, present):
-        self.table.setRowCount(len(present))
-        for row, (src, tgt) in enumerate(present):
-            cb = QCheckBox()
-            cb.setChecked(True)
-            self.table.setCellWidget(row, 0, cb)
-            self.table.setItem(row, 1, QTableWidgetItem(src))
-            self.table.setItem(row, 2, QTableWidgetItem(tgt))
-
     def _toggle_all(self, state):
-        for row in range(self.table.rowCount()):
-            cb = self.table.cellWidget(row, 0)
-            if cb:
-                cb.setChecked(state == Qt.Checked)
-
-    def _selected_sources(self):
-        selected = []
-        for row in range(self.table.rowCount()):
-            cb = self.table.cellWidget(row, 0)
-            if cb and cb.isChecked():
-                item = self.table.item(row, 1)
-                if item:
-                    selected.append(item.text())
-        return selected
+        self.model.check_all(state == Qt.Checked)
 
     def _start_move(self):
-        sources = self._selected_sources()
+        sources = self.model.checked_sources()
         if not sources:
             QMessageBox.information(self, "Aucune sélection", "Sélectionnez au moins un fichier.")
             return

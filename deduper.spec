@@ -13,6 +13,7 @@ a = Analysis(
         'core.crosscheck', 'core.mover', 'core.image_utils',
         'core.parallel_hash',
         'ui.main_window', 'ui.duplicates_tab', 'ui.crosscheck_tab', 'ui.widgets',
+        'ui.table_models',
         'workers.scan_worker',
     ],
     hookspath=[],

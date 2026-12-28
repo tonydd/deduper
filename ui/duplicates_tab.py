@@ -3,10 +3,9 @@
 import os
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QFrame, QHBoxLayout, QLabel, QMessageBox,
-    QProgressBar, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem,
+    QAbstractItemView, QCheckBox, QFrame, QHBoxLayout, QHeaderView, QLabel,
+    QMessageBox, QProgressBar, QPushButton, QScrollArea, QSplitter, QTableView,
     QVBoxLayout, QWidget,
 )
 
@@ -14,6 +13,7 @@ from core.hasher import human_size
 from core.image_utils import is_image, load_pixmap
 from core.mover import QUARANTINE_DIR
 from workers.scan_worker import DuplicateScanWorker, MoveWorker
+from .table_models import DuplicatesTableModel
 from .widgets import FolderPicker, ProgressLabel
 
 
@@ -23,8 +23,7 @@ class ImagePreviewPanel(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setFrameShape(QFrame.StyledPanel)
-        self.setMinimumWidth(220)
-        self.setMaximumWidth(220)
+        self.setMinimumWidth(180)
 
         layout = QVBoxLayout(self)
         self.title_label = QLabel("Preview")
@@ -66,7 +65,7 @@ class ImagePreviewPanel(QFrame):
 
         self.title_label.setText(f"{len(images)} image(s) / {len(files)} fichiers")
         for path in images:
-            pixmap = load_pixmap(path, max_width=180, max_height=120)
+            pixmap = load_pixmap(path, max_width=280, max_height=200)
             if pixmap is None:
                 continue
             container = QVBoxLayout()
@@ -115,26 +114,38 @@ class DuplicatesTab(QWidget):
         self.status_label = ProgressLabel()
         layout.addWidget(self.status_label)
 
-        # Zone principale : tableau + preview côte à côte
-        main_row = QHBoxLayout()
+        # Zone principale : tableau + preview dans un QSplitter redimensionnable
+        splitter = QSplitter(Qt.Horizontal)
 
-        # Tableau des résultats
-        self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["", "Taille", "Copies", "Chemin exemple"])
+        # Tableau des résultats (QTableView + modèle lazy)
+        self.model = DuplicatesTableModel(self)
+        self.table = QTableView()
+        self.table.setModel(self.model)
+        self.table.setHorizontalHeaderLabels(DuplicatesTableModel.HEADERS)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.itemSelectionChanged.connect(self._on_selection_changed)
-        main_row.addWidget(self.table, 3)
+        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        self.table.selectionModel().selectionChanged.connect(self._on_selection_changed)
+        splitter.addWidget(self.table)
 
-        # Panneau de preview
+        # Panneau de preview (redimensionnable via le splitter)
         self.preview_panel = ImagePreviewPanel()
-        main_row.addWidget(self.preview_panel, 1)
+        splitter.addWidget(self.preview_panel)
 
-        layout.addLayout(main_row, 1)
+        # Tailles initiales : tableau 70%, preview 30%
+        splitter.setSizes([700, 300])
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 1)
+
+        layout.addWidget(splitter, 1)
 
         # Boutons d'action
         action_row = QHBoxLayout()
         self.select_all_cb = QCheckBox("Sélectionner tous les groupes")
+        self.select_all_cb.setChecked(True)
         self.select_all_cb.stateChanged.connect(self._toggle_all)
         action_row.addWidget(self.select_all_cb)
         action_row.addStretch()
@@ -144,7 +155,6 @@ class DuplicatesTab(QWidget):
         action_row.addWidget(self.move_btn)
         layout.addLayout(action_row)
 
-        self._groups = []  # groupes de doublons actuels
         self._scan_worker = None
         self._move_worker = None
 
@@ -159,8 +169,7 @@ class DuplicatesTab(QWidget):
         self.progress_bar.setVisible(True)
         self.progress_bar.setValue(0)
         self.status_label.setText(f"Scan de {root}…")
-        self.table.setRowCount(0)
-        self._groups = []
+        self.model.set_groups([])
         self.preview_panel.clear()
 
         self._scan_worker = DuplicateScanWorker(root, min_size=self.min_size_spin.value())
@@ -178,10 +187,9 @@ class DuplicatesTab(QWidget):
             self.status_label.setText(f"Hachage… {current}/{total} candidats")
 
     def _on_scan_finished(self, groups):
-        self._groups = groups
         self.scan_btn.setEnabled(True)
         self.progress_bar.setVisible(False)
-        self._populate_table(groups)
+        self.model.set_groups(groups)
         n_files = sum(len(g["files"]) for g in groups)
         wasted = sum(g["size"] * (len(g["files"]) - 1) for g in groups)
         self.status_label.setText(
@@ -190,6 +198,7 @@ class DuplicatesTab(QWidget):
         )
         if groups:
             self.move_btn.setEnabled(True)
+            self.select_all_cb.setChecked(True)
 
     def _on_scan_error(self, msg):
         self.scan_btn.setEnabled(True)
@@ -197,52 +206,21 @@ class DuplicatesTab(QWidget):
         self.status_label.setText("Erreur.")
         QMessageBox.critical(self, "Erreur de scan", msg)
 
-    def _populate_table(self, groups):
-        self.table.setRowCount(len(groups))
-        for row, g in enumerate(groups):
-            cb = QCheckBox()
-            cb.setChecked(True)
-            cb.setProperty("group_index", row)
-            self.table.setCellWidget(row, 0, cb)
-
-            size_item = QTableWidgetItem(human_size(g["size"]))
-            size_item.setData(Qt.UserRole, g["size"])
-            self.table.setItem(row, 1, size_item)
-
-            copies_item = QTableWidgetItem(str(len(g["files"])))
-            self.table.setItem(row, 2, copies_item)
-
-            path_item = QTableWidgetItem(g["files"][0])
-            path_item.setToolTip("\n".join(g["files"]))
-            self.table.setItem(row, 3, path_item)
-
-    def _on_selection_changed(self):
+    def _on_selection_changed(self, selected, deselected):
         """Met à jour la preview quand la sélection change."""
-        rows = self.table.selectionModel().selectedRows()
-        if not rows:
+        indexes = self.table.selectionModel().selectedRows()
+        if not indexes:
             self.preview_panel.clear()
             return
-        row = rows[0].row()
-        if 0 <= row < len(self._groups):
-            self.preview_panel.show_group(self._groups[row])
+        row = indexes[0].row()
+        group = self.model.get_group(row)
+        self.preview_panel.show_group(group)
 
     def _toggle_all(self, state):
-        for row in range(self.table.rowCount()):
-            cb = self.table.cellWidget(row, 0)
-            if cb:
-                cb.setChecked(state == Qt.Checked)
-
-    def _selected_groups(self):
-        selected = []
-        for row in range(self.table.rowCount()):
-            cb = self.table.cellWidget(row, 0)
-            if cb and cb.isChecked():
-                idx = cb.property("group_index")
-                selected.append(self._groups[idx])
-        return selected
+        self.model.check_all(state == Qt.Checked)
 
     def _start_move(self):
-        selected = self._selected_groups()
+        selected = self.model.checked_groups()
         if not selected:
             QMessageBox.information(self, "Aucune sélection", "Sélectionnez au moins un groupe.")
             return
