@@ -1,0 +1,119 @@
+/* Deduper — modern dark stylesheet */
+
+QMainWindow, QDialog, QWidget {
+    background-color: #2b2b2b;
+    color: #e0e0e0;
+    font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+    font-size: 13px;
+}
+
+QTabWidget::pane {
+    border: 1px solid #444;
+    background: #333;
+}
+
+QTabBar::tab {
+    background: #3a3a3a;
+    color: #ccc;
+    padding: 8px 20px;
+    margin-right: 2px;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+}
+
+QTabBar::tab:selected {
+    background: #4a7ebb;
+    color: white;
+}
+
+QTabBar::tab:hover {
+    background: #4a4a4a;
+}
+
+QPushButton {
+    background: #4a7ebb;
+    color: white;
+    border: none;
+    padding: 6px 16px;
+    border-radius: 4px;
+    font-weight: bold;
+}
+
+QPushButton:hover {
+    background: #5a8ed0;
+}
+
+QPushButton:pressed {
+    background: #3a6ea8;
+}
+
+QPushButton:disabled {
+    background: #555;
+    color: #888;
+}
+
+QLineEdit {
+    background: #3a3a3a;
+    border: 1px solid #555;
+    border-radius: 4px;
+    padding: 4px 8px;
+    color: #e0e0e0;
+}
+
+QLineEdit:focus {
+    border: 1px solid #4a7ebb;
+}
+
+QTableWidget {
+    background: #333;
+    alternate-background-color: #3a3a3a;
+    gridline-color: #444;
+    border: 1px solid #444;
+}
+
+QTableWidget::item {
+    padding: 4px;
+}
+
+QHeaderView::section {
+    background: #4a4a4a;
+    color: #e0e0e0;
+    padding: 4px;
+    border: none;
+    font-weight: bold;
+}
+
+QProgressBar {
+    background: #3a3a3a;
+    border: 1px solid #555;
+    border-radius: 4px;
+    text-align: center;
+    color: #e0e0e0;
+}
+
+QProgressBar::chunk {
+    background: #4a7ebb;
+    border-radius: 3px;
+}
+
+QCheckBox {
+    color: #e0e0e0;
+    spacing: 6px;
+}
+
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+}
+
+QSpinBox {
+    background: #3a3a3a;
+    border: 1px solid #555;
+    border-radius: 4px;
+    padding: 2px 4px;
+    color: #e0e0e0;
+}
+
+QLabel {
+    color: #e0e0e0;
+}
