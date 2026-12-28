@@ -1,94 +1,95 @@
 # Deduper
 
-Cross-platform (Linux + Windows) duplicate file manager with a modern GUI.
+Gestionnaire de fichiers doublons multiplateforme (Linux + Windows) avec interface graphique moderne.
 
-## Features
+## Fonctionnalités
 
-### 1. Find Duplicates
-Scan a folder or entire drive recursively. Real duplicates are detected by
-content hash (SHA-1). Extra copies are moved to a `_DUPLICATES` folder at the
-scan root, preserving their original relative paths. `_DUPLICATES` is
-excluded from all future scans.
+### 1. Trouver les doublons
+Scanne un dossier ou un disque entier récursivement. Les doublons réels sont
+détectés par hachage du contenu (SHA-1). Les copies supplémentaires sont
+déplacées vers un dossier `_DUPLICATES` à la racine du scan, en préservant
+leurs chemins relatifs d'origine. `_DUPLICATES` est exclu de tous les scans
+futurs.
 
-### 2. Check B in A
-Provide a source folder (A) and one or more target folders (B). The tool
-recursively checks which files from A already exist (by content) in any of
-the targets B. Results are listed with checkboxes — select files and move
-them to a chosen destination folder.
+### 2. Vérifier B dans A
+Fournit un dossier source (A) et un ou plusieurs dossiers cibles (B). L'outil
+vérifie récursivement quels fichiers de A existent déjà (par contenu) dans
+n'importe quel dossier B. Les résultats sont listés avec des cases à cocher —
+sélectionnez des fichiers et déplacez-les vers un dossier de destination choisi.
 
 ## Installation
 
-Requires Python 3.10+.
+Nécessite Python 3.10+.
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Usage
+## Utilisation
 
 ```bash
 python app.py
 ```
 
-## Project structure
+## Structure du projet
 
 ```
-├── app.py                  # Entry point
+├── app.py                  # Point d'entrée
 ├── core/
-│   ├── hasher.py           # SHA-1 hashing (partial + full)
-│   ├── scanner.py          # Recursive file walk with exclusions
-│   ├── duplicates.py       # Duplicate detection engine
-│   ├── crosscheck.py       # "Check B in A" engine
-│   └── mover.py            # Safe move operations with undo journal
+│   ├── hasher.py           # Hachage SHA-1 (partiel + complet)
+│   ├── scanner.py          # Parcours récursif avec exclusions
+│   ├── duplicates.py       # Moteur de détection de doublons
+│   ├── crosscheck.py       # Moteur « Vérifier B dans A »
+│   └── mover.py            # Opérations de déplacement avec journal d'annulation
 ├── ui/
-│   ├── main_window.py      # Main window (tabbed)
-│   ├── duplicates_tab.py   # Tab 1: Find Duplicates
-│   ├── crosscheck_tab.py   # Tab 2: Check B in A
-│   └── widgets.py          # Shared widgets
+│   ├── main_window.py      # Fenêtre principale (à onglets)
+│   ├── duplicates_tab.py   # Onglet 1 : Trouver les doublons
+│   ├── crosscheck_tab.py   # Onglet 2 : Vérifier B dans A
+│   └── widgets.py          # Widgets partagés
 ├── workers/
-│   └── scan_worker.py      # QThread background workers
+│   └── scan_worker.py      # Workers QThread en arrière-plan
 ├── resources/
-│   └── style.qss           # Dark stylesheet
-└── tests/                  # pytest unit tests
+│   └── style.qss           # Thème sombre
+└── tests/                  # Tests unitaires pytest
 ```
 
-## Running tests
+## Exécution des tests
 
 ```bash
 python -m pytest tests/ -v
 ```
 
-## Building release binaries
+## Construction des binaires de release
 
-### Automatic (GitHub Actions)
+### Automatique (GitHub Actions)
 
-Push a version tag to trigger automated builds for both Linux and Windows:
+Poussez un tag de version pour déclencher les builds automatiques pour Linux et Windows :
 
 ```bash
 git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Binaries are attached to the GitHub release. You can also trigger a build
-manually from the Actions tab without tagging.
+Les binaires sont joints à la release GitHub. Vous pouvez aussi déclencher un
+build manuellement depuis l'onglet Actions sans taguer.
 
-### Manual (local)
+### Manuelle (locale)
 
 ```bash
 pip install pyinstaller
 pyinstaller deduper.spec --clean --noconfirm
 ```
 
-The binary is produced in `dist/Deduper` (Linux) or `dist/Deduper.exe` (Windows).
+Le binaire est produit dans `dist/Deduper` (Linux) ou `dist/Deduper.exe` (Windows).
 
-> **Note:** PyInstaller cannot cross-compile. Build on each OS natively,
-> or use the GitHub Actions workflow above.
+> **Note :** PyInstaller ne peut pas faire de compilation croisée. Compilez sur
+> chaque OS nativement, ou utilisez le workflow GitHub Actions ci-dessus.
 
-## Safety
+## Sécurité
 
-- Every move operation writes a JSONL journal. Files can be restored with
-  the `undo()` function in `core/mover.py`.
-- Before each move, the source file's SHA-1 is re-verified against the
-  keeper copy.
-- Symbolic links, hardlinks, and system directories (`$RECYCLE.BIN`,
-  `System Volume Information`, etc.) are skipped during scanning.
+- Chaque opération de déplacement écrit un journal JSONL. Les fichiers peuvent
+  être restaurés avec la fonction `undo()` dans `core/mover.py`.
+- Avant chaque déplacement, le SHA-1 du fichier source est revérifié contre la
+  copie conservée.
+- Les liens symboliques, les liens physiques et les répertoires système
+  (`$RECYCLE.BIN`, `System Volume Information`, etc.) sont ignorés lors du scan.

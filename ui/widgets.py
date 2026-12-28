@@ -1,4 +1,4 @@
-"""Shared UI widgets."""
+"""Widgets UI partagés."""
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -7,9 +7,9 @@ from PySide6.QtWidgets import (
 
 
 class FolderPicker(QWidget):
-    """A labeled folder path field with a Browse button."""
+    """Champ de chemin de dossier avec bouton Parcourir."""
 
-    def __init__(self, label: str = "Folder", parent=None):
+    def __init__(self, label: str = "Dossier", parent=None):
         super().__init__(parent)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -17,8 +17,8 @@ class FolderPicker(QWidget):
         self.label = QLabel(label)
         self.label.setMinimumWidth(80)
         self.field = QLineEdit()
-        self.field.setPlaceholderText("Select a folder…")
-        self.browse_btn = QPushButton("Browse…")
+        self.field.setPlaceholderText("Sélectionner un dossier…")
+        self.browse_btn = QPushButton("Parcourir…")
         self.browse_btn.clicked.connect(self._browse)
 
         layout.addWidget(self.label)
@@ -27,7 +27,7 @@ class FolderPicker(QWidget):
 
     def _browse(self):
         folder = QFileDialog.getExistingDirectory(
-            self, f"Select {self.label.text()}", self.field.text() or ""
+            self, f"Sélectionner {self.label.text()}", self.field.text() or ""
         )
         if folder:
             self.field.setText(folder)
@@ -40,8 +40,8 @@ class FolderPicker(QWidget):
 
 
 class ProgressLabel(QLabel):
-    """A label showing scan progress text."""
+    """Label affichant le texte de progression."""
 
     def __init__(self, parent=None):
-        super().__init__("Ready.", parent)
+        super().__init__("Prêt.", parent)
         self.setAlignment(Qt.AlignLeft)

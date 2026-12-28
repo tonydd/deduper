@@ -1,4 +1,4 @@
-"""Tab 2: Check B in A — find files from source A that already exist in target(s) B."""
+"""Onglet 2 : Vérification B dans A — trouver les fichiers de A qui existent déjà dans B."""
 
 import os
 
@@ -18,30 +18,29 @@ class CrossCheckTab(QWidget):
         super().__init__(parent)
         layout = QVBoxLayout(self)
 
-        # Source folder (A)
+        # Dossier source (A)
         self.source_picker = FolderPicker("Source (A)")
         layout.addWidget(self.source_picker)
 
-        # Target folders (B) — dynamic list
-        targets_label = QLabel("Target folder(s) (B):")
+        # Dossiers cibles (B) — liste dynamique
+        targets_label = QLabel("Dossier(s) cible(s) (B) :")
         layout.addWidget(targets_label)
         self.targets_list = QVBoxLayout()
         layout.addLayout(self.targets_list)
         self._target_pickers = []
         self._add_target_picker()
-        self._target_pickers[0].browse_btn.setText("Browse…")
 
-        add_target_btn = QPushButton("+ Add target folder")
+        add_target_btn = QPushButton("+ Ajouter un dossier cible")
         add_target_btn.clicked.connect(self._add_target_picker)
         layout.addWidget(add_target_btn)
 
-        # Destination folder (for moved files)
+        # Dossier de destination (pour les fichiers déplacés)
         self.dest_picker = FolderPicker("Destination")
         layout.addWidget(self.dest_picker)
 
-        # Check button + progress
+        # Bouton Vérifier + progression
         btn_row = QHBoxLayout()
-        self.check_btn = QPushButton("Check B in A")
+        self.check_btn = QPushButton("Vérifier B dans A")
         self.check_btn.clicked.connect(self._start_check)
         btn_row.addWidget(self.check_btn)
         self.progress_bar = QProgressBar()
@@ -52,20 +51,20 @@ class CrossCheckTab(QWidget):
         self.status_label = ProgressLabel()
         layout.addWidget(self.status_label)
 
-        # Results table: files from A found in B
+        # Tableau des résultats : fichiers de A trouvés dans B
         self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["", "Source file (A)", "Found in (B)"])
+        self.table.setHorizontalHeaderLabels(["", "Fichier source (A)", "Trouvé dans (B)"])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.table, 1)
 
-        # Action buttons
+        # Boutons d'action
         action_row = QHBoxLayout()
-        self.select_all_cb = QCheckBox("Select all")
+        self.select_all_cb = QCheckBox("Tout sélectionner")
         self.select_all_cb.stateChanged.connect(self._toggle_all)
         action_row.addWidget(self.select_all_cb)
         action_row.addStretch()
-        self.move_btn = QPushButton("Move selected to Destination")
+        self.move_btn = QPushButton("Déplacer la sélection vers Destination")
         self.move_btn.setEnabled(False)
         self.move_btn.clicked.connect(self._start_move)
         action_row.addWidget(self.move_btn)
@@ -76,7 +75,7 @@ class CrossCheckTab(QWidget):
         self._move_worker = None
 
     def _add_target_picker(self):
-        picker = FolderPicker(f"Target {len(self._target_pickers) + 1} (B)")
+        picker = FolderPicker(f"Cible {len(self._target_pickers) + 1} (B)")
         self.targets_list.addWidget(picker)
         self._target_pickers.append(picker)
 
@@ -89,25 +88,25 @@ class CrossCheckTab(QWidget):
         dest = self.dest_picker.path()
 
         if not source or not os.path.isdir(source):
-            QMessageBox.warning(self, "Invalid source", "Select a valid source folder (A).")
+            QMessageBox.warning(self, "Source invalide", "Sélectionnez un dossier source (A) valide.")
             return
         if not targets:
-            QMessageBox.warning(self, "No targets", "Add at least one target folder (B).")
+            QMessageBox.warning(self, "Aucune cible", "Ajoutez au moins un dossier cible (B).")
             return
         for t in targets:
             if not os.path.isdir(t):
-                QMessageBox.warning(self, "Invalid target", f"Target not found: {t}")
+                QMessageBox.warning(self, "Cible invalide", f"Cible introuvable : {t}")
                 return
         if not dest or not os.path.isdir(dest):
-            QMessageBox.warning(self, "Invalid destination",
-                                "Select a valid destination folder for moved files.")
+            QMessageBox.warning(self, "Destination invalide",
+                                "Sélectionnez un dossier de destination valide pour les fichiers déplacés.")
             return
 
         self.check_btn.setEnabled(False)
         self.move_btn.setEnabled(False)
         self.progress_bar.setVisible(True)
         self.progress_bar.setValue(0)
-        self.status_label.setText(f"Checking {source} against {len(targets)} target(s)…")
+        self.status_label.setText(f"Vérification de {source} contre {len(targets)} cible(s)…")
         self.table.setRowCount(0)
 
         self._check_worker = CrossCheckWorker(source, targets)
@@ -121,7 +120,7 @@ class CrossCheckTab(QWidget):
             self.progress_bar.setMaximum(total)
             self.progress_bar.setValue(current)
         self.status_label.setText(
-            f"Checking… {current}/{total}  (present: {present}, absent: {absent})"
+            f"Vérification… {current}/{total}  (présents : {present}, absents : {absent})"
         )
 
     def _on_check_finished(self, result):
@@ -130,8 +129,8 @@ class CrossCheckTab(QWidget):
         self.progress_bar.setVisible(False)
         self._populate_table(result["present"])
         self.status_label.setText(
-            f"Done. {len(result['present'])} present in target(s), "
-            f"{len(result['absent'])} absent, {len(result['errors'])} errors."
+            f"Terminé. {len(result['present'])} présent(s) dans la(les) cible(s), "
+            f"{len(result['absent'])} absent(s), {len(result['errors'])} erreur(s)."
         )
         if result["present"]:
             self.move_btn.setEnabled(True)
@@ -139,8 +138,8 @@ class CrossCheckTab(QWidget):
     def _on_check_error(self, msg):
         self.check_btn.setEnabled(True)
         self.progress_bar.setVisible(False)
-        self.status_label.setText("Error.")
-        QMessageBox.critical(self, "Check error", msg)
+        self.status_label.setText("Erreur.")
+        QMessageBox.critical(self, "Erreur de vérification", msg)
 
     def _populate_table(self, present):
         self.table.setRowCount(len(present))
@@ -170,13 +169,13 @@ class CrossCheckTab(QWidget):
     def _start_move(self):
         sources = self._selected_sources()
         if not sources:
-            QMessageBox.information(self, "No selection", "Select at least one file.")
+            QMessageBox.information(self, "Aucune sélection", "Sélectionnez au moins un fichier.")
             return
         dest = self.dest_picker.path()
 
         answer = QMessageBox.question(
-            self, "Confirm move",
-            f"Move {len(sources)} file(s) to {dest}?",
+            self, "Confirmer le déplacement",
+            f"Déplacer {len(sources)} fichier(s) vers {dest} ?",
             QMessageBox.Yes | QMessageBox.No,
         )
         if answer != QMessageBox.Yes:
@@ -186,7 +185,7 @@ class CrossCheckTab(QWidget):
         self.check_btn.setEnabled(False)
         self.progress_bar.setVisible(True)
         self.progress_bar.setValue(0)
-        self.status_label.setText("Moving files…")
+        self.status_label.setText("Déplacement des fichiers…")
 
         self._move_worker = MoveWorker("move", sources=sources, destination=dest)
         self._move_worker.progress.connect(self._on_move_progress)
@@ -201,16 +200,16 @@ class CrossCheckTab(QWidget):
     def _on_move_finished(self, result):
         self.progress_bar.setVisible(False)
         self.check_btn.setEnabled(True)
-        self.status_label.setText(f"Moved {result['moved']} file(s).")
+        self.status_label.setText(f"{result['moved']} fichier(s) déplacé(s).")
         QMessageBox.information(
-            self, "Done",
-            f"Moved {result['moved']} file(s) to {self.dest_picker.path()}.\n"
-            f"Journal: {result['journal']}"
+            self, "Terminé",
+            f"{result['moved']} fichier(s) déplacé(s) vers {self.dest_picker.path()}.\n"
+            f"Journal : {result['journal']}"
         )
-        self._start_check()  # refresh
+        self._start_check()  # actualiser
 
     def _on_move_error(self, msg):
         self.progress_bar.setVisible(False)
         self.check_btn.setEnabled(True)
         self.move_btn.setEnabled(True)
-        QMessageBox.critical(self, "Move error", msg)
+        QMessageBox.critical(self, "Erreur de déplacement", msg)

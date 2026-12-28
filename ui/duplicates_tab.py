@@ -1,4 +1,4 @@
-"""Tab 1: Find Duplicates — scan a folder and move extra copies to _DUPLICATES."""
+"""Onglet 1 : Trouver les doublons — scanner un dossier et déplacer les copies vers _DUPLICATES."""
 
 import os
 
@@ -20,24 +20,24 @@ class DuplicatesTab(QWidget):
         super().__init__(parent)
         layout = QVBoxLayout(self)
 
-        # Root folder picker
-        self.root_picker = FolderPicker("Scan folder")
+        # Sélecteur de dossier racine
+        self.root_picker = FolderPicker("Dossier à scanner")
         layout.addWidget(self.root_picker)
 
-        # Min size filter
+        # Filtre de taille minimale
         size_row = QHBoxLayout()
-        size_row.addWidget(QLabel("Min size (bytes):"))
+        size_row.addWidget(QLabel("Taille min. (octets) :"))
         from PySide6.QtWidgets import QSpinBox
         self.min_size_spin = QSpinBox()
-        self.min_size_spin.setRange(0, 2_147_483_647)  # int32 max (Qt QSpinBox limit)
+        self.min_size_spin.setRange(0, 2_147_483_647)  # max int32 (limite QSpinBox)
         self.min_size_spin.setValue(1)
         size_row.addWidget(self.min_size_spin)
         size_row.addStretch()
         layout.addLayout(size_row)
 
-        # Scan button + progress
+        # Bouton Scanner + progression
         btn_row = QHBoxLayout()
-        self.scan_btn = QPushButton("Scan for Duplicates")
+        self.scan_btn = QPushButton("Scanner les doublons")
         self.scan_btn.clicked.connect(self._start_scan)
         btn_row.addWidget(self.scan_btn)
         self.progress_bar = QProgressBar()
@@ -48,40 +48,40 @@ class DuplicatesTab(QWidget):
         self.status_label = ProgressLabel()
         layout.addWidget(self.status_label)
 
-        # Results table
+        # Tableau des résultats
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["", "Size", "Copies", "Example path"])
+        self.table.setHorizontalHeaderLabels(["", "Taille", "Copies", "Chemin exemple"])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.table, 1)
 
-        # Action buttons
+        # Boutons d'action
         action_row = QHBoxLayout()
-        self.select_all_cb = QCheckBox("Select all groups")
+        self.select_all_cb = QCheckBox("Sélectionner tous les groupes")
         self.select_all_cb.stateChanged.connect(self._toggle_all)
         action_row.addWidget(self.select_all_cb)
         action_row.addStretch()
-        self.move_btn = QPushButton(f"Move selected to {QUARANTINE_DIR}/")
+        self.move_btn = QPushButton(f"Déplacer la sélection vers {QUARANTINE_DIR}/")
         self.move_btn.setEnabled(False)
         self.move_btn.clicked.connect(self._start_move)
         action_row.addWidget(self.move_btn)
         layout.addLayout(action_row)
 
-        self._groups = []  # current duplicate groups
+        self._groups = []  # groupes de doublons actuels
         self._scan_worker = None
         self._move_worker = None
 
     def _start_scan(self):
         root = self.root_picker.path()
         if not root or not os.path.isdir(root):
-            QMessageBox.warning(self, "Invalid folder", "Please select a valid folder.")
+            QMessageBox.warning(self, "Dossier invalide", "Veuillez sélectionner un dossier valide.")
             return
 
         self.scan_btn.setEnabled(False)
         self.move_btn.setEnabled(False)
         self.progress_bar.setVisible(True)
         self.progress_bar.setValue(0)
-        self.status_label.setText(f"Scanning {root}…")
+        self.status_label.setText(f"Scan de {root}…")
         self.table.setRowCount(0)
         self._groups = []
 
@@ -93,11 +93,11 @@ class DuplicatesTab(QWidget):
 
     def _on_scan_progress(self, phase, current, total):
         if phase == "scanning":
-            self.status_label.setText(f"Listing files… {current} found")
+            self.status_label.setText(f"Liste des fichiers… {current} trouvés")
         elif phase == "hashing" and total > 0:
             self.progress_bar.setMaximum(total)
             self.progress_bar.setValue(current)
-            self.status_label.setText(f"Hashing… {current}/{total} candidates")
+            self.status_label.setText(f"Hachage… {current}/{total} candidats")
 
     def _on_scan_finished(self, groups):
         self._groups = groups
@@ -107,8 +107,8 @@ class DuplicatesTab(QWidget):
         n_files = sum(len(g["files"]) for g in groups)
         wasted = sum(g["size"] * (len(g["files"]) - 1) for g in groups)
         self.status_label.setText(
-            f"Found {len(groups)} duplicate groups ({n_files} files, "
-            f"{human_size(wasted)} recoverable)."
+            f"{len(groups)} groupe(s) de doublons trouvé(s) ({n_files} fichiers, "
+            f"{human_size(wasted)} récupérable)."
         )
         if groups:
             self.move_btn.setEnabled(True)
@@ -116,8 +116,8 @@ class DuplicatesTab(QWidget):
     def _on_scan_error(self, msg):
         self.scan_btn.setEnabled(True)
         self.progress_bar.setVisible(False)
-        self.status_label.setText("Error.")
-        QMessageBox.critical(self, "Scan error", msg)
+        self.status_label.setText("Erreur.")
+        QMessageBox.critical(self, "Erreur de scan", msg)
 
     def _populate_table(self, groups):
         self.table.setRowCount(len(groups))
@@ -156,15 +156,15 @@ class DuplicatesTab(QWidget):
     def _start_move(self):
         selected = self._selected_groups()
         if not selected:
-            QMessageBox.information(self, "No selection", "Select at least one group.")
+            QMessageBox.information(self, "Aucune sélection", "Sélectionnez au moins un groupe.")
             return
 
         root = self.root_picker.path()
         n_copies = sum(len(g["files"]) - 1 for g in selected)
         answer = QMessageBox.question(
-            self, "Confirm move",
-            f"Move {n_copies} duplicate copy(ies) to {QUARANTINE_DIR}/?\n\n"
-            "The shortest path in each group will be kept in place.",
+            self, "Confirmer le déplacement",
+            f"Déplacer {n_copies} copie(s) de doublon(s) vers {QUARANTINE_DIR}/ ?\n\n"
+            "Le chemin le plus court de chaque groupe sera conservé à sa place.",
             QMessageBox.Yes | QMessageBox.No,
         )
         if answer != QMessageBox.Yes:
@@ -174,7 +174,7 @@ class DuplicatesTab(QWidget):
         self.scan_btn.setEnabled(False)
         self.progress_bar.setVisible(True)
         self.progress_bar.setValue(0)
-        self.status_label.setText("Moving duplicates…")
+        self.status_label.setText("Déplacement des doublons…")
 
         self._move_worker = MoveWorker("quarantine", root=root, groups=selected)
         self._move_worker.progress.connect(self._on_move_progress)
@@ -190,25 +190,25 @@ class DuplicatesTab(QWidget):
         self.progress_bar.setVisible(False)
         self.scan_btn.setEnabled(True)
         self.status_label.setText(
-            f"Moved {result['moved']} file(s). Journal: {result['journal']}"
+            f"{result['moved']} fichier(s) déplacé(s). Journal : {result['journal']}"
         )
         if result["errors"]:
             QMessageBox.warning(
-                self, "Move completed with errors",
-                f"{result['moved']} moved, {len(result['errors'])} errors:\n"
+                self, "Déplacement terminé avec erreurs",
+                f"{result['moved']} déplacé(s), {len(result['errors'])} erreur(s) :\n"
                 + "\n".join(result["errors"][:10])
             )
         else:
             QMessageBox.information(
-                self, "Done",
-                f"Moved {result['moved']} file(s) to {QUARANTINE_DIR}/.\n"
-                f"Journal: {result['journal']}"
+                self, "Terminé",
+                f"{result['moved']} fichier(s) déplacé(s) vers {QUARANTINE_DIR}/.\n"
+                f"Journal : {result['journal']}"
             )
-        # Re-scan to refresh
+        # Re-scanner pour actualiser
         self._start_scan()
 
     def _on_move_error(self, msg):
         self.progress_bar.setVisible(False)
         self.scan_btn.setEnabled(True)
         self.move_btn.setEnabled(True)
-        QMessageBox.critical(self, "Move error", msg)
+        QMessageBox.critical(self, "Erreur de déplacement", msg)

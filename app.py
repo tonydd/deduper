@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Deduper — cross-platform duplicate file manager.
+"""Deduper — gestionnaire de fichiers doublons multiplateforme.
 
-Usage:
+Usage :
     python app.py
 """
 
